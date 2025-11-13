@@ -796,31 +796,68 @@ class ComplexAgentTools:
         metric_name = metric_names.get(metric, metric)
         dimension_name = dimension_names.get(dimension, dimension)
         
-        response = f"📊 {metric_name} по {dimension_name}:\n\n"
+        response = f"🔍 **Сравнение: {metric_name} по {dimension_name}**\n"
+        response += f"{'─' * 40}\n\n"
+        
+        # Медали для топ-3
+        medals = ["🥇", "🥈", "🥉"]
+        
+        # Вычисляем средние и максимальные значения
+        values = result['value'].tolist()
+        avg_value = sum(values) / len(values) if values else 0
+        max_value = max(values) if values else 0
         
         for i, (_, row) in enumerate(result.iterrows(), 1):
             value = row['value']
             dimension_value = row[dimension]
             
+            # Форматируем значение
             if metric in ['turnover_rate']:
                 value_str = f"{value:.1f}%"
-            elif metric in ['average_experience', 'average_age']:
+                unit = ""
+            elif metric in ['average_experience']:
                 value_str = f"{value:.1f}"
+                unit = " мес."
+            elif metric in ['average_age']:
+                value_str = f"{value:.1f}"
+                unit = " лет"
             elif metric in ['average_fte']:
                 value_str = f"{value:.2f}"
+                unit = ""
             else:
                 value_str = f"{value:,.0f}".replace(',', ' ')
+                unit = ""
             
+            # Добавляем медаль для топ-3
+            prefix = medals[i-1] if i <= 3 else f"{i}."
+            
+            # Индикаторы статуса
+            status_emoji = ""
             if metric == 'turnover_rate':
                 if value > 10:
-                    emoji = "🔴"
+                    status_emoji = " 🔴"
                 elif value > 5:
-                    emoji = "🟡" 
+                    status_emoji = " 🟡" 
                 else:
-                    emoji = "🟢"
-                response += f"{i}. {dimension_value}: {value_str} {emoji}\n"
-            else:
-                response += f"{i}. {dimension_value}: {value_str}\n"
+                    status_emoji = " 🟢"
+            elif metric in ['headcount', 'total_hired']:
+                # Показываем бар для численности
+                if max_value > 0:
+                    bar_length = int((value / max_value) * 15)
+                    bar = '█' * bar_length + '░' * (15 - bar_length)
+                    response += f"{prefix} **{dimension_value}**\n   {bar} {value_str}{unit}\n"
+                    continue
+            
+            response += f"{prefix} **{dimension_value}**: {value_str}{unit}{status_emoji}\n"
+        
+        # Добавляем статистику
+        if len(values) > 1:
+            response += f"\n📊 **Статистика:**\n"
+            if metric in ['turnover_rate']:
+                response += f"• Средняя: {avg_value:.1f}%\n"
+            elif metric == 'headcount':
+                response += f"• Средняя численность: {avg_value:,.0f} чел.\n".replace(',', ' ')
+                response += f"• Общая численность: {sum(values):,.0f} чел.\n".replace(',', ' ')
         
         return response
 

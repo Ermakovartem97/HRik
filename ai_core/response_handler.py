@@ -2,8 +2,11 @@
 from typing import Dict, Any, Optional
 import re
 from .prompts import SYSTEM_PROMPT
+from .answer_enhancer import AnswerEnhancer
 
 class ResponseHandler:
+    def __init__(self, db_path: str = None):
+        self.enhancer = AnswerEnhancer(db_path) if db_path else None
     def _handle_general_questions(self, user_query: str) -> Optional[str]:
         query_lower = user_query.lower()
         
@@ -221,4 +224,13 @@ class ResponseHandler:
 • Что ты умеешь?"""
 
     def _format_final_answer(self, user_query: str, tool_result: str, command: Dict[str, Any]) -> str:
+        """
+        Форматирует финальный ответ, добавляя контекст и инсайты.
+        """
+        # Если есть enhancer, обогащаем ответ
+        if self.enhancer and not tool_result.startswith("❌"):
+            enhanced = self.enhancer.enhance_answer(tool_result, command, user_query)
+            enhanced = self.enhancer.add_emoji_indicators(enhanced)
+            return enhanced
+        
         return tool_result

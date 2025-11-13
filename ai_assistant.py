@@ -18,11 +18,12 @@ class AIAssistant:
     def __init__(self, db_path: str):
         self.api_key = YANDEX_API_KEY
         self.folder_id = YANDEX_FOLDER_ID
+        self.db_path = db_path
         self.tools = AgentTools(db_path)
         self.complex_tools = ComplexAgentTools(db_path)
         self.parser = QueryParser()
         self.complex_parser = ComplexQueryParser()
-        self.handler = ResponseHandler()
+        self.handler = ResponseHandler(db_path)
         self.empty_handler = EmptyResponseHandler()
         self.model_name = "yandexgpt-lite"
 

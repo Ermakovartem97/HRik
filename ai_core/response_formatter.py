@@ -63,11 +63,17 @@ class ResponseFormatter:
         
         display_name = column_names.get(column_name, column_name)
         
-        response = f"📊 Распределение по {display_name}:\n\n"
+        response = f"📊 **Распределение по {display_name}**\n"
+        response += f"{'─' * 40}\n"
+        response += f"Всего: {total:,.0f} чел.\n\n".replace(',', ' ')
         
-        for _, row in result.iterrows():
+        # Создаем визуальные бары
+        max_count = result['count'].max()
+        
+        for i, (_, row) in enumerate(result.iterrows(), 1):
             percentage = (row['count'] / total) * 100
             value = row[column_name]
+            count = row['count']
             
             if column_name == 'fte':
                 fte_names = {
@@ -82,9 +88,15 @@ class ResponseFormatter:
                 value = fte_names.get(value, f"{value}")
             
             if column_name == 'sex':
-                value = 'Женщины' if value == 'F' else 'Мужчины' if value == 'M' else value
+                emoji = '👩' if value == 'F' else '👨' if value == 'M' else '👤'
+                value = f"{emoji} {'Женщины' if value == 'F' else 'Мужчины' if value == 'M' else value}"
             
-            response += f"• {value}: {row['count']:,.0f} ({percentage:.1f}%)\n".replace(',', ' ')
+            # Создаем визуальный бар
+            bar_length = int((count / max_count) * 20)
+            bar = '█' * bar_length + '░' * (20 - bar_length)
+            
+            response += f"{i}. **{value}**\n"
+            response += f"   {bar} {count:,.0f} ({percentage:.1f}%)\n".replace(',', ' ')
         
         return response
 
@@ -112,13 +124,25 @@ class ResponseFormatter:
             return "❌ Нет данных для временного анализа"
         
         metric_name = METRIC_NAMES.get(metric, metric)
-        response = f"📈 Динамика {metric_name}:\n\n"
+        response = f"📈 **Динамика {metric_name}**\n"
+        response += f"{'─' * 40}\n\n"
+        
+        # Находим тренд
+        values = result['value'].tolist()
+        if len(values) >= 2:
+            trend = "📈 Рост" if values[-1] > values[0] else "📉 Снижение" if values[-1] < values[0] else "➡️ Стабильно"
+            change = values[-1] - values[0]
+            change_percent = ((change / values[0]) * 100) if values[0] != 0 else 0
+            response += f"**Тренд:** {trend}"
+            if change != 0:
+                response += f" ({change_percent:+.1f}%)"
+            response += f"\n\n"
         
         if group_by and group_by in result.columns:
             groups = pd.unique(result[group_by].dropna())
             for group in groups:
                 group_data = result[result[group_by] == group]
-                response += f"🏷️ {group}:\n"
+                response += f"🏷️ **{group}:**\n"
                 for _, row in group_data.iterrows():
                     date_str = str(row['report_date'])[:10]
                     value = row['value']
@@ -128,13 +152,26 @@ class ResponseFormatter:
                         response += f"   • {date_str}: {value:,.0f}\n".replace(',', ' ')
                 response += "\n"
         else:
-            for _, row in result.iterrows():
+            for i, (_, row) in enumerate(result.iterrows()):
                 date_str = str(row['report_date'])[:10]
                 value = row['value']
-                if metric == 'attrition_rate':
-                    response += f"• {date_str}: {value:.1f}%\n"
+                
+                # Добавляем индикатор изменения
+                if i > 0:
+                    prev_value = result.iloc[i-1]['value']
+                    if value > prev_value:
+                        indicator = "⬆️"
+                    elif value < prev_value:
+                        indicator = "⬇️"
+                    else:
+                        indicator = "➡️"
                 else:
-                    response += f"• {date_str}: {value:,.0f}\n".replace(',', ' ')
+                    indicator = "•"
+                
+                if metric == 'attrition_rate':
+                    response += f"{indicator} **{date_str}**: {value:.1f}%\n"
+                else:
+                    response += f"{indicator} **{date_str}**: {value:,.0f}\n".replace(',', ' ')
         
         return response
 
@@ -150,22 +187,30 @@ class ResponseFormatter:
             'department_3': 'отделов',
             'age_category': 'возрастных категорий',
             'experience_category': 'категорий опыта',
-            'fte': 'ставок'  # НОВОЕ: для топа ставок
+            'fte': 'ставок'
         }
         
         display_name = column_names.get(column_name, column_name)
         
-        header = f"🏆 Топ-{n} {display_name}"
+        header = f"🏆 **Топ-{min(n, len(result))} {display_name}"
         
         if len(result) > 0 and 'hirecount' in str(result.columns):
-            header += " по найму:"
+            header += " по найму**"
         else:
-            header += " по численности:"
+            header += " по численности**"
         
-        response = f"{header}\n\n"
+        response = f"{header}\n"
+        response += f"{'─' * 40}\n\n"
+        
+        # Медали для топ-3
+        medals = ["🥇", "🥈", "🥉"]
+        total = result['count'].sum()
+        max_count = result['count'].max()
         
         for i, (_, row) in enumerate(result.iterrows(), 1):
             value = row[column_name]
+            count = row['count']
+            percentage = (count / total) * 100
             
             if column_name == 'fte':
                 fte_names = {
@@ -179,7 +224,16 @@ class ResponseFormatter:
                 }
                 value = fte_names.get(value, f"{value}")
             
-            response += f"{i}. {value}: {row['count']:,.0f}\n".replace(',', ' ')
+            # Медаль или номер
+            prefix = medals[i-1] if i <= 3 else f"{i}."
+            
+            # Визуальный бар для топ-5
+            if i <= 5:
+                bar_length = int((count / max_count) * 15)
+                bar = '█' * bar_length + '░' * (15 - bar_length)
+                response += f"{prefix} **{value}**\n   {bar} {count:,.0f} ({percentage:.1f}%)\n".replace(',', ' ')
+            else:
+                response += f"{prefix} {value}: {count:,.0f} ({percentage:.1f}%)\n".replace(',', ' ')
         
         return response
 

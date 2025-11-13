@@ -1,0 +1,19 @@
+# Telegram Bot
+python-telegram-bot==20.7
+
+# HTTP клиент для Yandex GPT API
+aiohttp==3.9.1
+
+# Работа с данными
+pandas==2.1.4
+
+# Визуализация
+matplotlib==3.8.2
+seaborn==0.13.0
+
+# Конфигурация
+python-dotenv==1.0.0
+
+# База данных (встроенная в Python)
+# sqlite3 - already included in Python standard library
+
